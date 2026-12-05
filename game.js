@@ -9,8 +9,30 @@ const MATERIALS = {
   "Glitter": "#ffd700",
   "Blue Dye": "#1e40af",
   "Red Dye": "#e53935",
-  "Yellow Dye": "#fdd835"
+  "Yellow Dye": "#fdd835",
+  "Salt Water": "#b3e5fc",
+  "Blue Solution": "#2979ff",
+  "Foam": "#e1f5fe",
+  "Orange": "#fb8c00",
+  "Orange Juice Colour": "#ffb74d",
+  "Green": "#43a047",
+  "Purple": "#8e24aa",
+  "Pink Foam": "#f48fb1",
+  "Magic Foam": "#ce93d8"
 };
+
+// [material 1, material 2, result]
+const RECIPES = [
+  ["Water", "Salt", "Salt Water"],
+  ["Salt Water", "Blue Dye", "Blue Solution"],
+  ["Water", "Soap", "Foam"],
+  ["Red Dye", "Yellow Dye", "Orange"],
+  ["Orange", "Water", "Orange Juice Colour"],
+  ["Blue Dye", "Yellow Dye", "Green"],
+  ["Blue Dye", "Red Dye", "Purple"],
+  ["Foam", "Red Dye", "Pink Foam"],
+  ["Pink Foam", "Glitter", "Magic Foam"]
+];
 
 // 5 levels
 const LEVELS = [
@@ -63,9 +85,30 @@ function getFlaskAt(x, y) {
   ) || null;
 }
 
-// rendu flask box overlap aagudha
 function isColliding(a, b) {
   return Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 70;
+}
+
+function findTouching(flask) {
+  return flasks.find(f => f !== flask && isColliding(flask, f)) || null;
+}
+
+// order maathi mix pannaalum work aagum
+function findRecipe(a, b) {
+  const recipe = RECIPES.find(([first, second]) =>
+    (first === a && second === b) || (first === b && second === a)
+  );
+  return recipe ? recipe[2] : null;
+}
+
+function mixFlasks(source, target) {
+  const result = findRecipe(source.name, target.name);
+  if (!result) return false;
+
+  target.name = result;
+  target.color = MATERIALS[result];
+  flasks = flasks.filter(f => f !== source);
+  return true;
 }
 
 canvas.addEventListener("mousedown", (event) => {
@@ -93,8 +136,13 @@ window.addEventListener("mousemove", (event) => {
 
 window.addEventListener("mouseup", () => {
   if (draggedFlask) {
-    draggedFlask.x = draggedFlask.homeX;
-    draggedFlask.y = draggedFlask.homeY;
+    const target = findTouching(draggedFlask);
+    const mixed = target && mixFlasks(draggedFlask, target);
+
+    if (!mixed) {
+      draggedFlask.x = draggedFlask.homeX;
+      draggedFlask.y = draggedFlask.homeY;
+    }
   }
   draggedFlask = null;
   selectedFlask = null;
@@ -165,21 +213,19 @@ function drawFlask(flask) {
   ctx.lineWidth = outline === "#455a64" ? 3 : 5;
   ctx.stroke();
 
-  ctx.fillStyle = "#333";
-  ctx.fillRect(x - 42, y + 33, 84, 24);
-  ctx.fillStyle = "white";
+  // name label - peru neelathuku yetha size
   ctx.font = "15px Arial";
   ctx.textAlign = "center";
+  const width = ctx.measureText(name).width + 14;
+  ctx.fillStyle = "#333";
+  ctx.fillRect(x - width / 2, y + 33, width, 24);
+  ctx.fillStyle = "white";
   ctx.fillText(name, x, y + 50);
 }
 
 function update(dt) {
   elapsed += dt;
-
-  // drag panra flask edha thoduthu
-  touchingFlask = draggedFlask
-    ? flasks.find(f => f !== draggedFlask && isColliding(draggedFlask, f)) || null
-    : null;
+  touchingFlask = draggedFlask ? findTouching(draggedFlask) : null;
 }
 
 function draw() {
