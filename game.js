@@ -55,6 +55,14 @@ let draggedFlask = null;
 let touchingFlask = null;
 const dragOffset = { x: 0, y: 0 };
 
+const message = { text: "", color: "#333", time: 0 };
+
+function showMessage(text, color) {
+  message.text = text;
+  message.color = color;
+  message.time = 2; // 2 seconds
+}
+
 function loadLevel(level) {
   const names = LEVELS[level - 1].materials;
   const gap = canvas.width / (names.length + 1);
@@ -65,11 +73,13 @@ function loadLevel(level) {
     x: gap * (i + 1),
     y: 380,
     homeX: gap * (i + 1),
-    homeY: 380
+    homeY: 380,
+    shake: 0
   }));
   selectedFlask = null;
   draggedFlask = null;
   touchingFlask = null;
+  message.time = 0;
 }
 
 function updateMouse(event) {
@@ -93,7 +103,6 @@ function findTouching(flask) {
   return flasks.find(f => f !== flask && isColliding(flask, f)) || null;
 }
 
-// order maathi mix pannaalum work aagum
 function findRecipe(a, b) {
   const recipe = RECIPES.find(([first, second]) =>
     (first === a && second === b) || (first === b && second === a)
@@ -103,11 +112,18 @@ function findRecipe(a, b) {
 
 function mixFlasks(source, target) {
   const result = findRecipe(source.name, target.name);
-  if (!result) return false;
+
+  if (!result) {
+    showMessage(source.name + " + " + target.name + " mix aagaadhu!", "#d50000");
+    source.shake = 0.4;
+    target.shake = 0.4;
+    return false;
+  }
 
   target.name = result;
   target.color = MATERIALS[result];
   flasks = flasks.filter(f => f !== source);
+  showMessage("You made " + result + "!", "#007a33");
   return true;
 }
 
@@ -194,7 +210,9 @@ function flaskPath(x, y) {
 }
 
 function drawFlask(flask) {
-  const { name, color, x, y } = flask;
+  const { name, color, y } = flask;
+  // shake effect
+  const x = flask.x + (flask.shake > 0 ? Math.sin(flask.shake * 60) * 6 : 0);
 
   ctx.save();
   flaskPath(x, y);
@@ -207,13 +225,13 @@ function drawFlask(flask) {
   if (!draggedFlask && flask === getFlaskAt(mouse.x, mouse.y)) outline = "#ff9800";
   if (flask === selectedFlask) outline = "#00c853";
   if (flask === touchingFlask) outline = "#aa00ff";
+  if (flask.shake > 0) outline = "#d50000";
 
   flaskPath(x, y);
   ctx.strokeStyle = outline;
   ctx.lineWidth = outline === "#455a64" ? 3 : 5;
   ctx.stroke();
 
-  // name label - peru neelathuku yetha size
   ctx.font = "15px Arial";
   ctx.textAlign = "center";
   const width = ctx.measureText(name).width + 14;
@@ -226,6 +244,11 @@ function drawFlask(flask) {
 function update(dt) {
   elapsed += dt;
   touchingFlask = draggedFlask ? findTouching(draggedFlask) : null;
+
+  message.time = Math.max(0, message.time - dt);
+  flasks.forEach(f => {
+    f.shake = Math.max(0, f.shake - dt);
+  });
 }
 
 function draw() {
@@ -238,6 +261,12 @@ function draw() {
   ctx.fillText("Science Lab", canvas.width / 2, 40);
   ctx.font = "18px Arial";
   ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
+
+  if (message.time > 0) {
+    ctx.fillStyle = message.color;
+    ctx.font = "bold 22px Arial";
+    ctx.fillText(message.text, canvas.width / 2, 160);
+  }
 
   flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
   if (draggedFlask) drawFlask(draggedFlask);
