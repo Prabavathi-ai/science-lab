@@ -1,7 +1,6 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-// ella materials oda color
 const MATERIALS = {
   "Water": "#4fc3f7",
   "Salt": "#eeeeee",
@@ -36,16 +35,17 @@ const RECIPES = [
 
 // 5 levels
 const LEVELS = [
-  { materials: ["Water", "Salt", "Blue Dye"] },
-  { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"] },
-  { materials: ["Red Dye", "Yellow Dye", "Water"] },
-  { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"] },
-  { materials: ["Water", "Soap", "Red Dye", "Glitter"] }
+  { materials: ["Water", "Salt", "Blue Dye"], targets: ["Blue Solution"] },
+  { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"], targets: ["Blue Solution", "Foam"] },
+  { materials: ["Red Dye", "Yellow Dye", "Water"], targets: ["Orange Juice Colour"] },
+  { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"], targets: ["Green", "Purple"] },
+  { materials: ["Water", "Soap", "Red Dye", "Glitter"], targets: ["Magic Foam"] }
 ];
 
 const TOTAL_LEVELS = LEVELS.length;
 let currentLevel = 1;
 let flasks = [];
+let zones = [];
 let elapsed = 0;
 let lastTime = null;
 
@@ -60,14 +60,14 @@ const message = { text: "", color: "#333", time: 0 };
 function showMessage(text, color) {
   message.text = text;
   message.color = color;
-  message.time = 2; // 2 seconds
+  message.time = 2;
 }
 
 function loadLevel(level) {
-  const names = LEVELS[level - 1].materials;
-  const gap = canvas.width / (names.length + 1);
+  const data = LEVELS[level - 1];
+  const gap = canvas.width / (data.materials.length + 1);
 
-  flasks = names.map((name, i) => ({
+  flasks = data.materials.map((name, i) => ({
     name: name,
     color: MATERIALS[name],
     x: gap * (i + 1),
@@ -76,6 +76,15 @@ function loadLevel(level) {
     homeY: 380,
     shake: 0
   }));
+
+  const zoneGap = canvas.width / (data.targets.length + 1);
+  zones = data.targets.map((target, i) => ({
+    target: target,
+    x: zoneGap * (i + 1),
+    y: 250, // box-oda adi
+    filled: false
+  }));
+
   selectedFlask = null;
   draggedFlask = null;
   touchingFlask = null;
@@ -103,6 +112,12 @@ function findTouching(flask) {
   return flasks.find(f => f !== flask && isColliding(flask, f)) || null;
 }
 
+function findZone(flask) {
+  return zones.find(z =>
+    !z.filled && Math.abs(flask.x - z.x) < 50 && Math.abs(flask.y - z.y) < 50
+  ) || null;
+}
+
 function findRecipe(a, b) {
   const recipe = RECIPES.find(([first, second]) =>
     (first === a && second === b) || (first === b && second === a)
@@ -124,6 +139,19 @@ function mixFlasks(source, target) {
   target.color = MATERIALS[result];
   flasks = flasks.filter(f => f !== source);
   showMessage("You made " + result + "!", "#007a33");
+  return true;
+}
+
+function deliverFlask(flask, zone) {
+  if (flask.name !== zone.target) {
+    showMessage("Inga " + zone.target + " venum!", "#d50000");
+    flask.shake = 0.4;
+    return false;
+  }
+
+  zone.filled = true;
+  flasks = flasks.filter(f => f !== flask);
+  showMessage(zone.target + " delivered!", "#007a33");
   return true;
 }
 
@@ -152,10 +180,14 @@ window.addEventListener("mousemove", (event) => {
 
 window.addEventListener("mouseup", () => {
   if (draggedFlask) {
+    const zone = findZone(draggedFlask);
     const target = findTouching(draggedFlask);
-    const mixed = target && mixFlasks(draggedFlask, target);
+    let done = false;
 
-    if (!mixed) {
+    if (zone) done = deliverFlask(draggedFlask, zone);
+    else if (target) done = mixFlasks(draggedFlask, target);
+
+    if (!done) {
       draggedFlask.x = draggedFlask.homeX;
       draggedFlask.y = draggedFlask.homeY;
     }
@@ -166,11 +198,9 @@ window.addEventListener("mouseup", () => {
 });
 
 function drawBackground() {
-  // wall
   ctx.fillStyle = "#e8f4f8";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // wall tiles
   ctx.strokeStyle = "#cfe3ea";
   ctx.lineWidth = 1;
   for (let x = 0; x <= canvas.width; x += 50) {
@@ -186,12 +216,10 @@ function drawBackground() {
     ctx.stroke();
   }
 
-  // shelf
   ctx.fillStyle = "#a1887f";
   ctx.fillRect(40, 110, 220, 12);
   ctx.fillRect(540, 110, 220, 12);
 
-  // table
   ctx.fillStyle = "#8d6e63";
   ctx.fillRect(0, 380, canvas.width, 25);
   ctx.fillStyle = "#6d4c41";
@@ -211,7 +239,6 @@ function flaskPath(x, y) {
 
 function drawFlask(flask) {
   const { name, color, y } = flask;
-  // shake effect
   const x = flask.x + (flask.shake > 0 ? Math.sin(flask.shake * 60) * 6 : 0);
 
   ctx.save();
@@ -241,6 +268,31 @@ function drawFlask(flask) {
   ctx.fillText(name, x, y + 50);
 }
 
+function drawZone(zone) {
+  ctx.save();
+  ctx.setLineDash(zone.filled ? [] : [8, 6]);
+  ctx.strokeStyle = zone.filled ? "#00c853" : "#ff6f00";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(zone.x - 55, zone.y - 105, 110, 115);
+  ctx.restore();
+
+  ctx.fillStyle = zone.filled ? "#007a33" : "#333";
+  ctx.font = "bold 15px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText((zone.filled ? "✔ " : "Target: ") + zone.target, zone.x, zone.y + 30);
+
+  if (zone.filled) {
+    ctx.save();
+    flaskPath(zone.x, zone.y);
+    ctx.fillStyle = MATERIALS[zone.target];
+    ctx.fill();
+    ctx.strokeStyle = "#455a64";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function update(dt) {
   elapsed += dt;
   touchingFlask = draggedFlask ? findTouching(draggedFlask) : null;
@@ -262,10 +314,12 @@ function draw() {
   ctx.font = "18px Arial";
   ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
 
+  zones.forEach(drawZone);
+
   if (message.time > 0) {
     ctx.fillStyle = message.color;
     ctx.font = "bold 22px Arial";
-    ctx.fillText(message.text, canvas.width / 2, 160);
+    ctx.fillText(message.text, canvas.width / 2, 105);
   }
 
   flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
