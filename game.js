@@ -12,7 +12,7 @@ const MATERIALS = {
   "Yellow Dye": "#fdd835"
 };
 
-// 5 levels - endha level-la endha materials
+// 5 levels
 const LEVELS = [
   { materials: ["Water", "Salt", "Blue Dye"] },
   { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"] },
@@ -27,7 +27,9 @@ let flasks = [];
 let elapsed = 0;
 let lastTime = null;
 
-// level-ku thevaiyana flasks create pannum
+const mouse = { x: 0, y: 0 };
+let selectedFlask = null;
+
 function loadLevel(level) {
   const names = LEVELS[level - 1].materials;
   const gap = canvas.width / (names.length + 1);
@@ -38,7 +40,33 @@ function loadLevel(level) {
     x: gap * (i + 1),
     y: 380
   }));
+  selectedFlask = null;
 }
+
+// canvas-kulla mouse position
+function updateMouse(event) {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = (event.clientX - rect.left - canvas.clientLeft);
+  mouse.y = (event.clientY - rect.top - canvas.clientTop);
+}
+
+// mouse keezha endha flask iruku
+function getFlaskAt(x, y) {
+  return flasks.find(f =>
+    x >= f.x - 38 && x <= f.x + 38 &&
+    y >= f.y - 90 && y <= f.y
+  ) || null;
+}
+
+canvas.addEventListener("mousemove", (event) => {
+  updateMouse(event);
+  canvas.style.cursor = getFlaskAt(mouse.x, mouse.y) ? "pointer" : "default";
+});
+
+canvas.addEventListener("mousedown", (event) => {
+  updateMouse(event);
+  selectedFlask = getFlaskAt(mouse.x, mouse.y);
+});
 
 function drawBackground() {
   // wall
@@ -94,9 +122,14 @@ function drawFlask(flask) {
   ctx.fillRect(x - 40, y - 45, 80, 45);
   ctx.restore();
 
+  // outline color: selected / hover / normal
+  let outline = "#455a64";
+  if (flask === getFlaskAt(mouse.x, mouse.y)) outline = "#ff9800";
+  if (flask === selectedFlask) outline = "#00c853";
+
   flaskPath(x, y);
-  ctx.strokeStyle = "#455a64";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = outline === "#455a64" ? 3 : 5;
   ctx.stroke();
 
   ctx.fillStyle = "white";
