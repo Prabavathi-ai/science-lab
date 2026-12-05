@@ -30,6 +30,7 @@ let lastTime = null;
 const mouse = { x: 0, y: 0 };
 let selectedFlask = null;
 let draggedFlask = null;
+let touchingFlask = null;
 const dragOffset = { x: 0, y: 0 };
 
 function loadLevel(level) {
@@ -46,6 +47,7 @@ function loadLevel(level) {
   }));
   selectedFlask = null;
   draggedFlask = null;
+  touchingFlask = null;
 }
 
 function updateMouse(event) {
@@ -61,7 +63,11 @@ function getFlaskAt(x, y) {
   ) || null;
 }
 
-// click panni pudikuradhu
+// rendu flask box overlap aagudha
+function isColliding(a, b) {
+  return Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 70;
+}
+
 canvas.addEventListener("mousedown", (event) => {
   updateMouse(event);
   selectedFlask = getFlaskAt(mouse.x, mouse.y);
@@ -73,12 +79,10 @@ canvas.addEventListener("mousedown", (event) => {
   }
 });
 
-// nagathuradhu
 window.addEventListener("mousemove", (event) => {
   updateMouse(event);
 
   if (draggedFlask) {
-    // canvas-ku veliya pogaama
     draggedFlask.x = Math.max(38, Math.min(canvas.width - 38, mouse.x - dragOffset.x));
     draggedFlask.y = Math.max(90, Math.min(canvas.height, mouse.y - dragOffset.y));
     canvas.style.cursor = "grabbing";
@@ -87,7 +91,6 @@ window.addEventListener("mousemove", (event) => {
   }
 });
 
-// vidradhu - pazhaya edathuku pogum
 window.addEventListener("mouseup", () => {
   if (draggedFlask) {
     draggedFlask.x = draggedFlask.homeX;
@@ -95,6 +98,7 @@ window.addEventListener("mouseup", () => {
   }
   draggedFlask = null;
   selectedFlask = null;
+  touchingFlask = null;
 });
 
 function drawBackground() {
@@ -154,13 +158,13 @@ function drawFlask(flask) {
   let outline = "#455a64";
   if (!draggedFlask && flask === getFlaskAt(mouse.x, mouse.y)) outline = "#ff9800";
   if (flask === selectedFlask) outline = "#00c853";
+  if (flask === touchingFlask) outline = "#aa00ff";
 
   flaskPath(x, y);
   ctx.strokeStyle = outline;
   ctx.lineWidth = outline === "#455a64" ? 3 : 5;
   ctx.stroke();
 
-  // name label
   ctx.fillStyle = "#333";
   ctx.fillRect(x - 42, y + 33, 84, 24);
   ctx.fillStyle = "white";
@@ -171,6 +175,11 @@ function drawFlask(flask) {
 
 function update(dt) {
   elapsed += dt;
+
+  // drag panra flask edha thoduthu
+  touchingFlask = draggedFlask
+    ? flasks.find(f => f !== draggedFlask && isColliding(draggedFlask, f)) || null
+    : null;
 }
 
 function draw() {
@@ -184,7 +193,6 @@ function draw() {
   ctx.font = "18px Arial";
   ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
 
-  // drag panra flask mela theriyanum, so kadaisila draw
   flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
   if (draggedFlask) drawFlask(draggedFlask);
 }
