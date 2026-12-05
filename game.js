@@ -29,6 +29,8 @@ let lastTime = null;
 
 const mouse = { x: 0, y: 0 };
 let selectedFlask = null;
+let draggedFlask = null;
+const dragOffset = { x: 0, y: 0 };
 
 function loadLevel(level) {
   const names = LEVELS[level - 1].materials;
@@ -38,19 +40,20 @@ function loadLevel(level) {
     name: name,
     color: MATERIALS[name],
     x: gap * (i + 1),
-    y: 380
+    y: 380,
+    homeX: gap * (i + 1),
+    homeY: 380
   }));
   selectedFlask = null;
+  draggedFlask = null;
 }
 
-// canvas-kulla mouse position
 function updateMouse(event) {
   const rect = canvas.getBoundingClientRect();
-  mouse.x = (event.clientX - rect.left - canvas.clientLeft);
-  mouse.y = (event.clientY - rect.top - canvas.clientTop);
+  mouse.x = event.clientX - rect.left - canvas.clientLeft;
+  mouse.y = event.clientY - rect.top - canvas.clientTop;
 }
 
-// mouse keezha endha flask iruku
 function getFlaskAt(x, y) {
   return flasks.find(f =>
     x >= f.x - 38 && x <= f.x + 38 &&
@@ -58,14 +61,40 @@ function getFlaskAt(x, y) {
   ) || null;
 }
 
-canvas.addEventListener("mousemove", (event) => {
-  updateMouse(event);
-  canvas.style.cursor = getFlaskAt(mouse.x, mouse.y) ? "pointer" : "default";
-});
-
+// click panni pudikuradhu
 canvas.addEventListener("mousedown", (event) => {
   updateMouse(event);
   selectedFlask = getFlaskAt(mouse.x, mouse.y);
+  draggedFlask = selectedFlask;
+
+  if (draggedFlask) {
+    dragOffset.x = mouse.x - draggedFlask.x;
+    dragOffset.y = mouse.y - draggedFlask.y;
+  }
+});
+
+// nagathuradhu
+window.addEventListener("mousemove", (event) => {
+  updateMouse(event);
+
+  if (draggedFlask) {
+    // canvas-ku veliya pogaama
+    draggedFlask.x = Math.max(38, Math.min(canvas.width - 38, mouse.x - dragOffset.x));
+    draggedFlask.y = Math.max(90, Math.min(canvas.height, mouse.y - dragOffset.y));
+    canvas.style.cursor = "grabbing";
+  } else {
+    canvas.style.cursor = getFlaskAt(mouse.x, mouse.y) ? "grab" : "default";
+  }
+});
+
+// vidradhu - pazhaya edathuku pogum
+window.addEventListener("mouseup", () => {
+  if (draggedFlask) {
+    draggedFlask.x = draggedFlask.homeX;
+    draggedFlask.y = draggedFlask.homeY;
+  }
+  draggedFlask = null;
+  selectedFlask = null;
 });
 
 function drawBackground() {
@@ -122,9 +151,8 @@ function drawFlask(flask) {
   ctx.fillRect(x - 40, y - 45, 80, 45);
   ctx.restore();
 
-  // outline color: selected / hover / normal
   let outline = "#455a64";
-  if (flask === getFlaskAt(mouse.x, mouse.y)) outline = "#ff9800";
+  if (!draggedFlask && flask === getFlaskAt(mouse.x, mouse.y)) outline = "#ff9800";
   if (flask === selectedFlask) outline = "#00c853";
 
   flaskPath(x, y);
@@ -132,8 +160,11 @@ function drawFlask(flask) {
   ctx.lineWidth = outline === "#455a64" ? 3 : 5;
   ctx.stroke();
 
+  // name label
+  ctx.fillStyle = "#333";
+  ctx.fillRect(x - 42, y + 33, 84, 24);
   ctx.fillStyle = "white";
-  ctx.font = "16px Arial";
+  ctx.font = "15px Arial";
   ctx.textAlign = "center";
   ctx.fillText(name, x, y + 50);
 }
@@ -153,7 +184,9 @@ function draw() {
   ctx.font = "18px Arial";
   ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
 
-  flasks.forEach(drawFlask);
+  // drag panra flask mela theriyanum, so kadaisila draw
+  flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
+  if (draggedFlask) drawFlask(draggedFlask);
 }
 
 function gameLoop(timestamp) {
