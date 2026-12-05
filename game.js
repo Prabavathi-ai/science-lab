@@ -6,6 +6,13 @@ let currentLevel = 1;
 let elapsed = 0;
 let lastTime = null;
 
+// table mela irukura flasks (y = flask-oda adi)
+const flasks = [
+  { name: "Water", color: "#4fc3f7", x: 200, y: 380 },
+  { name: "Salt", color: "#eeeeee", x: 400, y: 380 },
+  { name: "Blue Dye", color: "#1e40af", x: 600, y: 380 }
+];
+
 function drawBackground() {
   // wall
   ctx.fillStyle = "#e8f4f8";
@@ -41,6 +48,42 @@ function drawBackground() {
   ctx.fillRect(0, 405, canvas.width, 95);
 }
 
+// flask outline shape
+function flaskPath(x, y) {
+  ctx.beginPath();
+  ctx.moveTo(x - 12, y - 90);
+  ctx.lineTo(x - 12, y - 60);
+  ctx.lineTo(x - 38, y);
+  ctx.lineTo(x + 38, y);
+  ctx.lineTo(x + 12, y - 60);
+  ctx.lineTo(x + 12, y - 90);
+  ctx.closePath();
+}
+
+function drawFlask(flask) {
+  const { name, color, x, y } = flask;
+
+  // liquid (flask shape-kulla mattum)
+  ctx.save();
+  flaskPath(x, y);
+  ctx.clip();
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 40, y - 45, 80, 45);
+  ctx.restore();
+
+  // glass outline
+  flaskPath(x, y);
+  ctx.strokeStyle = "#455a64";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // name
+  ctx.fillStyle = "white";
+  ctx.font = "16px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText(name, x, y + 50);
+}
+
 function update(dt) {
   elapsed += dt;
 }
@@ -57,6 +100,8 @@ function draw() {
 
   ctx.font = "18px Arial";
   ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
+
+  flasks.forEach(drawFlask);
 }
 
 function gameLoop(timestamp) {
