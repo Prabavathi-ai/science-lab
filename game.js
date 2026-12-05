@@ -1,17 +1,44 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const TOTAL_LEVELS = 5;
+// ella materials oda color
+const MATERIALS = {
+  "Water": "#4fc3f7",
+  "Salt": "#eeeeee",
+  "Soap": "#f8bbd0",
+  "Glitter": "#ffd700",
+  "Blue Dye": "#1e40af",
+  "Red Dye": "#e53935",
+  "Yellow Dye": "#fdd835"
+};
+
+// 5 levels - endha level-la endha materials
+const LEVELS = [
+  { materials: ["Water", "Salt", "Blue Dye"] },
+  { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"] },
+  { materials: ["Red Dye", "Yellow Dye", "Water"] },
+  { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"] },
+  { materials: ["Water", "Soap", "Red Dye", "Glitter"] }
+];
+
+const TOTAL_LEVELS = LEVELS.length;
 let currentLevel = 1;
+let flasks = [];
 let elapsed = 0;
 let lastTime = null;
 
-// table mela irukura flasks (y = flask-oda adi)
-const flasks = [
-  { name: "Water", color: "#4fc3f7", x: 200, y: 380 },
-  { name: "Salt", color: "#eeeeee", x: 400, y: 380 },
-  { name: "Blue Dye", color: "#1e40af", x: 600, y: 380 }
-];
+// level-ku thevaiyana flasks create pannum
+function loadLevel(level) {
+  const names = LEVELS[level - 1].materials;
+  const gap = canvas.width / (names.length + 1);
+
+  flasks = names.map((name, i) => ({
+    name: name,
+    color: MATERIALS[name],
+    x: gap * (i + 1),
+    y: 380
+  }));
+}
 
 function drawBackground() {
   // wall
@@ -39,16 +66,13 @@ function drawBackground() {
   ctx.fillRect(40, 110, 220, 12);
   ctx.fillRect(540, 110, 220, 12);
 
-  // table top
+  // table
   ctx.fillStyle = "#8d6e63";
   ctx.fillRect(0, 380, canvas.width, 25);
-
-  // table body
   ctx.fillStyle = "#6d4c41";
   ctx.fillRect(0, 405, canvas.width, 95);
 }
 
-// flask outline shape
 function flaskPath(x, y) {
   ctx.beginPath();
   ctx.moveTo(x - 12, y - 90);
@@ -63,7 +87,6 @@ function flaskPath(x, y) {
 function drawFlask(flask) {
   const { name, color, x, y } = flask;
 
-  // liquid (flask shape-kulla mattum)
   ctx.save();
   flaskPath(x, y);
   ctx.clip();
@@ -71,13 +94,11 @@ function drawFlask(flask) {
   ctx.fillRect(x - 40, y - 45, 80, 45);
   ctx.restore();
 
-  // glass outline
   flaskPath(x, y);
   ctx.strokeStyle = "#455a64";
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // name
   ctx.fillStyle = "white";
   ctx.font = "16px Arial";
   ctx.textAlign = "center";
@@ -94,10 +115,8 @@ function draw() {
 
   ctx.fillStyle = "#333";
   ctx.textAlign = "center";
-
   ctx.font = "28px Arial";
   ctx.fillText("Science Lab", canvas.width / 2, 40);
-
   ctx.font = "18px Arial";
   ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
 
@@ -115,4 +134,5 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
+loadLevel(currentLevel);
 requestAnimationFrame(gameLoop);
