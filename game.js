@@ -53,6 +53,7 @@ const LEVELS = [
     targets: ["Blue Solution", "Foam"],
     timeLimit: 75,
     precision: 18, // dashed flask-ku evlo pakkathula vidanum
+    hazards: [{ x: 100, y: 270, r: 16, speed: 170 }],
     hint: "Blue Solution: Water+Salt+Blue Dye  |  Foam: Water+Soap"
   },
   { materials: ["Red Dye", "Yellow Dye", "Water"], targets: ["Orange Juice Colour"], timeLimit: 60 },
@@ -66,6 +67,7 @@ let currentLevel = 1;
 let flasks = [];
 let zones = [];
 let obstacles = [];
+let hazards = [];
 let score = 0;
 let levelStartScore = 0; // level start aagumbodhu iruntha score
 let lives = MAX_LIVES;
@@ -121,6 +123,7 @@ function loadLevel(level) {
   }));
 
   obstacles = data.obstacles || [];
+  hazards = (data.hazards || []).map(h => ({ ...h })); // copy, so restart-la reset aagum
   timeLeft = data.timeLimit;
   lives = MAX_LIVES;
   gameState = "playing";
@@ -152,6 +155,50 @@ function hitsObstacle(x, y) {
     x + 30 > o.x && x - 30 < o.x + o.w &&
     y > o.y && y - 90 < o.y + o.h
   );
+}
+
+// circle hazard flask-a thoduthaa
+function hitsHazard(x, y) {
+  return hazards.some(h => {
+    const nearX = Math.max(x - 30, Math.min(h.x, x + 30));
+    const nearY = Math.max(y - 90, Math.min(h.y, y));
+    return Math.hypot(h.x - nearX, h.y - nearY) < h.r;
+  });
+}
+
+function dragCrash(text) {
+  penalty(text);
+  draggedFlask.shake = 0.4;
+  sendHome(draggedFlask);
+  releaseDrag();
+}
+
+function moveHazards(dt) {
+  hazards.forEach(h => {
+    h.x += h.speed * dt;
+    // oram thotta thirumbum
+    if (h.x > canvas.width - h.r || h.x < h.r) {
+      h.speed *= -1;
+      h.x = Math.max(h.r, Math.min(canvas.width - h.r, h.x));
+    }
+  });
+}
+
+function drawHazards() {
+  hazards.forEach(h => {
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#ff1744";
+    ctx.fill();
+    ctx.strokeStyle = "#7f0000";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 20px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("!", h.x, h.y + 7);
+  });
 }
 
 function findTouching(flask) {
@@ -224,10 +271,11 @@ function moveDragged(targetX, targetY) {
     draggedFlask.y = startY + (targetY - startY) * i / steps;
 
     if (hitsObstacle(draggedFlask.x, draggedFlask.y)) {
-      penalty("Block-la idichiduchu!");
-      draggedFlask.shake = 0.4;
-      sendHome(draggedFlask);
-      releaseDrag();
+      dragCrash("Block-la idichiduchu!");
+      return;
+    }
+    if (hitsHazard(draggedFlask.x, draggedFlask.y)) {
+      dragCrash("Hazard thottuduchu!");
       return;
     }
   }
@@ -552,6 +600,12 @@ function update(dt) {
   if (gameState !== "playing") return;
 
   timeLeft = Math.max(0, timeLeft - dt);
+
+  moveHazards(dt);
+  if (draggedFlask && hitsHazard(draggedFlask.x, draggedFlask.y)) {
+    dragCrash("Hazard thottuduchu!");
+  }
+
   touchingFlask = draggedFlask ? findTouching(draggedFlask) : null;
 
   message.time = Math.max(0, message.time - dt);
@@ -587,6 +641,7 @@ function draw() {
 
   flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
   if (draggedFlask) drawFlask(draggedFlask);
+  drawHazards();
 
   drawStartScreen();
   drawEndScreen();
