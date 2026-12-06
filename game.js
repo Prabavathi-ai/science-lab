@@ -55,11 +55,13 @@ const LEVELS = [
 ];
 
 const TOTAL_LEVELS = LEVELS.length;
+const MAX_LIVES = 3;
 let currentLevel = 1;
 let flasks = [];
 let zones = [];
 let obstacles = [];
 let score = 0;
+let lives = MAX_LIVES;
 let timeLeft = 0;
 let lastTime = null;
 
@@ -79,6 +81,13 @@ function showMessage(text, color) {
 
 function addScore(points) {
   score = Math.max(0, score + points);
+}
+
+// thappu pannaa: score kuraiyum, oru life pogum
+function penalty(text) {
+  showMessage(text, "#d50000");
+  addScore(-20);
+  lives = Math.max(0, lives - 1);
 }
 
 function loadLevel(level) {
@@ -105,6 +114,7 @@ function loadLevel(level) {
 
   obstacles = data.obstacles || [];
   timeLeft = data.timeLimit;
+  lives = MAX_LIVES;
 
   selectedFlask = null;
   draggedFlask = null;
@@ -157,10 +167,9 @@ function mixFlasks(source, target) {
   const result = findRecipe(source.name, target.name);
 
   if (!result) {
-    showMessage(source.name + " + " + target.name + " mix aagaadhu!", "#d50000");
+    penalty(source.name + " + " + target.name + " mix aagaadhu!");
     source.shake = 0.4;
     target.shake = 0.4;
-    addScore(-20);
     return false;
   }
 
@@ -174,9 +183,8 @@ function mixFlasks(source, target) {
 
 function deliverFlask(flask, zone) {
   if (flask.name !== zone.target) {
-    showMessage("Inga " + zone.target + " venum!", "#d50000");
+    penalty("Inga " + zone.target + " venum!");
     flask.shake = 0.4;
-    addScore(-20);
     return false;
   }
 
@@ -208,9 +216,8 @@ function moveDragged(targetX, targetY) {
     draggedFlask.y = startY + (targetY - startY) * i / steps;
 
     if (hitsObstacle(draggedFlask.x, draggedFlask.y)) {
-      showMessage("Block-la idichiduchu!", "#d50000");
+      penalty("Block-la idichiduchu!");
       draggedFlask.shake = 0.4;
-      addScore(-20);
       sendHome(draggedFlask);
       releaseDrag();
       return;
@@ -405,10 +412,17 @@ function drawHUD() {
   ctx.textAlign = "right";
   ctx.fillStyle = timeLeft <= 10 ? "#d50000" : "#333";
   ctx.fillText("Time: " + Math.ceil(timeLeft) + "s", canvas.width - 20, 40);
+
+  // lives hearts
+  ctx.textAlign = "left";
+  ctx.font = "26px Arial";
+  for (let i = 0; i < MAX_LIVES; i++) {
+    ctx.fillStyle = i < lives ? "#e53935" : "#b0bec5";
+    ctx.fillText("♥", 20 + i * 28, 72);
+  }
 }
 
 function update(dt) {
-  // ellaa target-um fill aana timer nikkum
   if (!zones.every(z => z.filled)) {
     timeLeft = Math.max(0, timeLeft - dt);
   }
