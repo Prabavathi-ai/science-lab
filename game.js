@@ -56,7 +56,19 @@ const LEVELS = [
     hazards: [{ x: 100, y: 270, r: 16, speed: 170 }],
     hint: "Blue Solution: Water+Salt+Blue Dye  |  Foam: Water+Soap"
   },
-  { materials: ["Red Dye", "Yellow Dye", "Water"], targets: ["Orange Juice Colour"], timeLimit: 60 },
+  {
+    materials: ["Red Dye", "Yellow Dye", "Water"],
+    targets: ["Orange Juice Colour"],
+    timeLimit: 60,
+    steps: [
+      { text: "1. Red + Yellow", makes: ["Orange", "Orange Juice Colour"] },
+      { text: "2. + Water", makes: ["Orange Juice Colour"] }
+    ],
+    hazards: [
+      { x: 100, y: 270, r: 15, speed: 190 },
+      { x: 700, y: 195, r: 15, speed: -150 }
+    ]
+  },
   { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"], targets: ["Green", "Purple"], timeLimit: 60 },
   { materials: ["Water", "Soap", "Red Dye", "Glitter"], targets: ["Magic Foam"], timeLimit: 60 }
 ];
