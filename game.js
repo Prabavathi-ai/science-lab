@@ -38,6 +38,7 @@ const LEVELS = [
   {
     materials: ["Water", "Salt", "Blue Dye"],
     targets: ["Blue Solution"],
+    timeLimit: 60,
     steps: [
       { text: "1. Water + Salt", makes: ["Salt Water", "Blue Solution"] },
       { text: "2. + Blue Dye", makes: ["Blue Solution"] }
@@ -47,10 +48,10 @@ const LEVELS = [
       { x: 485, y: 260, w: 30, h: 85 }
     ]
   },
-  { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"], targets: ["Blue Solution", "Foam"] },
-  { materials: ["Red Dye", "Yellow Dye", "Water"], targets: ["Orange Juice Colour"] },
-  { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"], targets: ["Green", "Purple"] },
-  { materials: ["Water", "Soap", "Red Dye", "Glitter"], targets: ["Magic Foam"] }
+  { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"], targets: ["Blue Solution", "Foam"], timeLimit: 75 },
+  { materials: ["Red Dye", "Yellow Dye", "Water"], targets: ["Orange Juice Colour"], timeLimit: 60 },
+  { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"], targets: ["Green", "Purple"], timeLimit: 60 },
+  { materials: ["Water", "Soap", "Red Dye", "Glitter"], targets: ["Magic Foam"], timeLimit: 60 }
 ];
 
 const TOTAL_LEVELS = LEVELS.length;
@@ -58,7 +59,8 @@ let currentLevel = 1;
 let flasks = [];
 let zones = [];
 let obstacles = [];
-let elapsed = 0;
+let score = 0;
+let timeLeft = 0;
 let lastTime = null;
 
 const mouse = { x: 0, y: 0 };
@@ -73,6 +75,10 @@ function showMessage(text, color) {
   message.text = text;
   message.color = color;
   message.time = 2;
+}
+
+function addScore(points) {
+  score = Math.max(0, score + points);
 }
 
 function loadLevel(level) {
@@ -98,6 +104,7 @@ function loadLevel(level) {
   }));
 
   obstacles = data.obstacles || [];
+  timeLeft = data.timeLimit;
 
   selectedFlask = null;
   draggedFlask = null;
@@ -153,6 +160,7 @@ function mixFlasks(source, target) {
     showMessage(source.name + " + " + target.name + " mix aagaadhu!", "#d50000");
     source.shake = 0.4;
     target.shake = 0.4;
+    addScore(-20);
     return false;
   }
 
@@ -160,6 +168,7 @@ function mixFlasks(source, target) {
   target.color = MATERIALS[result];
   flasks = flasks.filter(f => f !== source);
   showMessage("You made " + result + "!", "#007a33");
+  addScore(100);
   return true;
 }
 
@@ -167,12 +176,14 @@ function deliverFlask(flask, zone) {
   if (flask.name !== zone.target) {
     showMessage("Inga " + zone.target + " venum!", "#d50000");
     flask.shake = 0.4;
+    addScore(-20);
     return false;
   }
 
   zone.filled = true;
   flasks = flasks.filter(f => f !== flask);
   showMessage(zone.target + " delivered!", "#007a33");
+  addScore(300);
   return true;
 }
 
@@ -187,7 +198,6 @@ function releaseDrag() {
   touchingFlask = null;
 }
 
-// chinna chinna step-a nagathum, so block-a thaandi kudhikka mudiyaadhu
 function moveDragged(targetX, targetY) {
   const startX = draggedFlask.x;
   const startY = draggedFlask.y;
@@ -200,6 +210,7 @@ function moveDragged(targetX, targetY) {
     if (hitsObstacle(draggedFlask.x, draggedFlask.y)) {
       showMessage("Block-la idichiduchu!", "#d50000");
       draggedFlask.shake = 0.4;
+      addScore(-20);
       sendHome(draggedFlask);
       releaseDrag();
       return;
@@ -379,8 +390,29 @@ function drawGuide() {
   });
 }
 
+function drawHUD() {
+  ctx.fillStyle = "#333";
+  ctx.textAlign = "center";
+  ctx.font = "28px Arial";
+  ctx.fillText("Science Lab", canvas.width / 2, 40);
+  ctx.font = "18px Arial";
+  ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
+
+  ctx.font = "bold 20px Arial";
+  ctx.textAlign = "left";
+  ctx.fillText("Score: " + score, 20, 40);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = timeLeft <= 10 ? "#d50000" : "#333";
+  ctx.fillText("Time: " + Math.ceil(timeLeft) + "s", canvas.width - 20, 40);
+}
+
 function update(dt) {
-  elapsed += dt;
+  // ellaa target-um fill aana timer nikkum
+  if (!zones.every(z => z.filled)) {
+    timeLeft = Math.max(0, timeLeft - dt);
+  }
+
   touchingFlask = draggedFlask ? findTouching(draggedFlask) : null;
 
   message.time = Math.max(0, message.time - dt);
@@ -392,14 +424,7 @@ function update(dt) {
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawBackground();
-
-  ctx.fillStyle = "#333";
-  ctx.textAlign = "center";
-  ctx.font = "28px Arial";
-  ctx.fillText("Science Lab", canvas.width / 2, 40);
-  ctx.font = "18px Arial";
-  ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
-
+  drawHUD();
   drawGuide();
   zones.forEach(drawZone);
   drawObstacles();
