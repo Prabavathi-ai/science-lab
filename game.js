@@ -64,6 +64,8 @@ let score = 0;
 let lives = MAX_LIVES;
 let timeLeft = 0;
 let lastTime = null;
+let gameState = "playing"; // "playing", "won", "lost"
+let loseReason = "";
 
 const mouse = { x: 0, y: 0 };
 let selectedFlask = null;
@@ -83,7 +85,6 @@ function addScore(points) {
   score = Math.max(0, score + points);
 }
 
-// thappu pannaa: score kuraiyum, oru life pogum
 function penalty(text) {
   showMessage(text, "#d50000");
   addScore(-20);
@@ -115,10 +116,10 @@ function loadLevel(level) {
   obstacles = data.obstacles || [];
   timeLeft = data.timeLimit;
   lives = MAX_LIVES;
+  gameState = "playing";
+  loseReason = "";
 
-  selectedFlask = null;
-  draggedFlask = null;
-  touchingFlask = null;
+  releaseDrag();
   message.time = 0;
 }
 
@@ -225,7 +226,29 @@ function moveDragged(targetX, targetY) {
   }
 }
 
+// win / lose check
+function checkGameEnd() {
+  if (zones.every(z => z.filled)) {
+    gameState = "won";
+    addScore(Math.ceil(timeLeft) * 5); // time bonus
+  } else if (lives <= 0) {
+    gameState = "lost";
+    loseReason = "Lives mudinjiduchu!";
+  } else if (timeLeft <= 0) {
+    gameState = "lost";
+    loseReason = "Time mudinjiduchu!";
+  }
+
+  if (gameState !== "playing") {
+    if (draggedFlask) sendHome(draggedFlask);
+    releaseDrag();
+    canvas.style.cursor = "default";
+  }
+}
+
 canvas.addEventListener("mousedown", (event) => {
+  if (gameState !== "playing") return;
+
   updateMouse(event);
   selectedFlask = getFlaskAt(mouse.x, mouse.y);
   draggedFlask = selectedFlask;
@@ -238,6 +261,7 @@ canvas.addEventListener("mousedown", (event) => {
 
 window.addEventListener("mousemove", (event) => {
   updateMouse(event);
+  if (gameState !== "playing") return;
 
   if (draggedFlask) {
     moveDragged(
@@ -413,7 +437,6 @@ function drawHUD() {
   ctx.fillStyle = timeLeft <= 10 ? "#d50000" : "#333";
   ctx.fillText("Time: " + Math.ceil(timeLeft) + "s", canvas.width - 20, 40);
 
-  // lives hearts
   ctx.textAlign = "left";
   ctx.font = "26px Arial";
   for (let i = 0; i < MAX_LIVES; i++) {
@@ -422,17 +445,36 @@ function drawHUD() {
   }
 }
 
-function update(dt) {
-  if (!zones.every(z => z.filled)) {
-    timeLeft = Math.max(0, timeLeft - dt);
-  }
+function drawEndScreen() {
+  if (gameState === "playing") return;
+  const won = gameState === "won";
 
+  ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = won ? "#69f0ae" : "#ff5252";
+  ctx.font = "bold 48px Arial";
+  ctx.fillText(won ? "You Win!" : "Game Over", canvas.width / 2, 210);
+
+  ctx.fillStyle = "white";
+  ctx.font = "22px Arial";
+  ctx.fillText(won ? "Level " + currentLevel + " complete" : loseReason, canvas.width / 2, 260);
+  ctx.fillText("Score: " + score, canvas.width / 2, 295);
+}
+
+function update(dt) {
+  if (gameState !== "playing") return;
+
+  timeLeft = Math.max(0, timeLeft - dt);
   touchingFlask = draggedFlask ? findTouching(draggedFlask) : null;
 
   message.time = Math.max(0, message.time - dt);
   flasks.forEach(f => {
     f.shake = Math.max(0, f.shake - dt);
   });
+
+  checkGameEnd();
 }
 
 function draw() {
@@ -452,6 +494,8 @@ function draw() {
 
   flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
   if (draggedFlask) drawFlask(draggedFlask);
+
+  drawEndScreen();
 }
 
 function gameLoop(timestamp) {
