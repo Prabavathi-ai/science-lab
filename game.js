@@ -61,10 +61,11 @@ let flasks = [];
 let zones = [];
 let obstacles = [];
 let score = 0;
+let levelStartScore = 0; // level start aagumbodhu iruntha score
 let lives = MAX_LIVES;
 let timeLeft = 0;
 let lastTime = null;
-let gameState = "playing"; // "playing", "won", "lost"
+let gameState = "start"; // "start", "playing", "won", "lost"
 let loseReason = "";
 
 const mouse = { x: 0, y: 0 };
@@ -288,6 +289,17 @@ window.addEventListener("mouseup", () => {
   releaseDrag();
 });
 
+// start screen click
+canvas.addEventListener("click", () => {
+  if (gameState === "start") gameState = "playing";
+});
+
+// restart button
+document.getElementById("restartBtn").addEventListener("click", () => {
+  score = levelStartScore;
+  loadLevel(currentLevel);
+});
+
 function drawBackground() {
   ctx.fillStyle = "#e8f4f8";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -445,8 +457,36 @@ function drawHUD() {
   }
 }
 
+function drawStartScreen() {
+  if (gameState !== "start") return;
+
+  ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#4fc3f7";
+  ctx.font = "bold 44px Arial";
+  ctx.fillText("Science Lab", canvas.width / 2, 120);
+
+  ctx.fillStyle = "white";
+  ctx.font = "20px Arial";
+  const lines = [
+    "Flask-a drag panni innoru flask mela vidu",
+    "Target material-a dashed box-la vai",
+    "Block-la idikkaadha",
+    "3 lives mattum, time mudiyardhukulla mudi"
+  ];
+  lines.forEach((line, i) => {
+    ctx.fillText(line, canvas.width / 2, 190 + i * 36);
+  });
+
+  ctx.fillStyle = "#69f0ae";
+  ctx.font = "bold 24px Arial";
+  ctx.fillText("Click to Start", canvas.width / 2, 390);
+}
+
 function drawEndScreen() {
-  if (gameState === "playing") return;
+  if (gameState !== "won" && gameState !== "lost") return;
   const won = gameState === "won";
 
   ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
@@ -495,6 +535,7 @@ function draw() {
   flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
   if (draggedFlask) drawFlask(draggedFlask);
 
+  drawStartScreen();
   drawEndScreen();
 }
 
@@ -510,12 +551,5 @@ function gameLoop(timestamp) {
 }
 
 loadLevel(currentLevel);
+gameState = "start"; // game open aagumbodhu start screen
 requestAnimationFrame(gameLoop);
-
-// restart button
-let levelStartScore = 0; // level start aagumbodhu iruntha score
-
-document.getElementById("restartBtn").addEventListener("click", () => {
-  score = levelStartScore;
-  loadLevel(currentLevel);
-});
