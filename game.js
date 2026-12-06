@@ -289,9 +289,24 @@ window.addEventListener("mouseup", () => {
   releaseDrag();
 });
 
-// start screen click
+// screen click
 canvas.addEventListener("click", () => {
-  if (gameState === "start") gameState = "playing";
+  if (gameState === "start") {
+    gameState = "playing";
+  } else if (gameState === "won") {
+    if (currentLevel < TOTAL_LEVELS) {
+      currentLevel++;
+      levelStartScore = score; // score continue aagum
+      loadLevel(currentLevel);
+    } else {
+      // 5 levels-um mudinjaa, first-la irundhu
+      currentLevel = 1;
+      score = 0;
+      levelStartScore = 0;
+      loadLevel(currentLevel);
+      gameState = "start";
+    }
+  }
 });
 
 // restart button
@@ -501,6 +516,14 @@ function drawEndScreen() {
   ctx.font = "22px Arial";
   ctx.fillText(won ? "Level " + currentLevel + " complete" : loseReason, canvas.width / 2, 260);
   ctx.fillText("Score: " + score, canvas.width / 2, 295);
+
+  let hint = "Restart button click pannu";
+  if (won) {
+    hint = currentLevel < TOTAL_LEVELS
+      ? "Click for next level"
+      : "All levels complete! Click to play again";
+  }
+  ctx.fillText(hint, canvas.width / 2, 350);
 }
 
 function update(dt) {
