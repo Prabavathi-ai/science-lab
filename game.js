@@ -41,6 +41,10 @@ const LEVELS = [
     steps: [
       { text: "1. Water + Salt", makes: ["Salt Water", "Blue Solution"] },
       { text: "2. + Blue Dye", makes: ["Blue Solution"] }
+    ],
+    obstacles: [
+      { x: 285, y: 260, w: 30, h: 85 },
+      { x: 485, y: 260, w: 30, h: 85 }
     ]
   },
   { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"], targets: ["Blue Solution", "Foam"] },
@@ -53,6 +57,7 @@ const TOTAL_LEVELS = LEVELS.length;
 let currentLevel = 1;
 let flasks = [];
 let zones = [];
+let obstacles = [];
 let elapsed = 0;
 let lastTime = null;
 
@@ -92,6 +97,8 @@ function loadLevel(level) {
     filled: false
   }));
 
+  obstacles = data.obstacles || [];
+
   selectedFlask = null;
   draggedFlask = null;
   touchingFlask = null;
@@ -113,6 +120,13 @@ function getFlaskAt(x, y) {
 
 function isColliding(a, b) {
   return Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 70;
+}
+
+function hitsObstacle(x, y) {
+  return obstacles.some(o =>
+    x + 30 > o.x && x - 30 < o.x + o.w &&
+    y > o.y && y - 90 < o.y + o.h
+  );
 }
 
 function findTouching(flask) {
@@ -162,6 +176,37 @@ function deliverFlask(flask, zone) {
   return true;
 }
 
+function sendHome(flask) {
+  flask.x = flask.homeX;
+  flask.y = flask.homeY;
+}
+
+function releaseDrag() {
+  draggedFlask = null;
+  selectedFlask = null;
+  touchingFlask = null;
+}
+
+// chinna chinna step-a nagathum, so block-a thaandi kudhikka mudiyaadhu
+function moveDragged(targetX, targetY) {
+  const startX = draggedFlask.x;
+  const startY = draggedFlask.y;
+  const steps = Math.max(1, Math.ceil(Math.hypot(targetX - startX, targetY - startY) / 5));
+
+  for (let i = 1; i <= steps; i++) {
+    draggedFlask.x = startX + (targetX - startX) * i / steps;
+    draggedFlask.y = startY + (targetY - startY) * i / steps;
+
+    if (hitsObstacle(draggedFlask.x, draggedFlask.y)) {
+      showMessage("Block-la idichiduchu!", "#d50000");
+      draggedFlask.shake = 0.4;
+      sendHome(draggedFlask);
+      releaseDrag();
+      return;
+    }
+  }
+}
+
 canvas.addEventListener("mousedown", (event) => {
   updateMouse(event);
   selectedFlask = getFlaskAt(mouse.x, mouse.y);
@@ -177,8 +222,10 @@ window.addEventListener("mousemove", (event) => {
   updateMouse(event);
 
   if (draggedFlask) {
-    draggedFlask.x = Math.max(38, Math.min(canvas.width - 38, mouse.x - dragOffset.x));
-    draggedFlask.y = Math.max(90, Math.min(canvas.height, mouse.y - dragOffset.y));
+    moveDragged(
+      Math.max(38, Math.min(canvas.width - 38, mouse.x - dragOffset.x)),
+      Math.max(90, Math.min(canvas.height, mouse.y - dragOffset.y))
+    );
     canvas.style.cursor = "grabbing";
   } else {
     canvas.style.cursor = getFlaskAt(mouse.x, mouse.y) ? "grab" : "default";
@@ -194,14 +241,9 @@ window.addEventListener("mouseup", () => {
     if (zone) done = deliverFlask(draggedFlask, zone);
     else if (target) done = mixFlasks(draggedFlask, target);
 
-    if (!done) {
-      draggedFlask.x = draggedFlask.homeX;
-      draggedFlask.y = draggedFlask.homeY;
-    }
+    if (!done) sendHome(draggedFlask);
   }
-  draggedFlask = null;
-  selectedFlask = null;
-  touchingFlask = null;
+  releaseDrag();
 });
 
 function drawBackground() {
@@ -231,6 +273,16 @@ function drawBackground() {
   ctx.fillRect(0, 380, canvas.width, 25);
   ctx.fillStyle = "#6d4c41";
   ctx.fillRect(0, 405, canvas.width, 95);
+}
+
+function drawObstacles() {
+  obstacles.forEach(o => {
+    ctx.fillStyle = "#607d8b";
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.strokeStyle = "#263238";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(o.x, o.y, o.w, o.h);
+  });
 }
 
 function flaskPath(x, y) {
@@ -298,7 +350,6 @@ function drawZone(zone) {
   }
 }
 
-// left side step guide
 function drawGuide() {
   const steps = LEVELS[currentLevel - 1].steps;
   if (!steps) return;
@@ -351,6 +402,7 @@ function draw() {
 
   drawGuide();
   zones.forEach(drawZone);
+  drawObstacles();
 
   if (message.time > 0) {
     ctx.fillStyle = message.color;
