@@ -35,7 +35,14 @@ const RECIPES = [
 
 // 5 levels
 const LEVELS = [
-  { materials: ["Water", "Salt", "Blue Dye"], targets: ["Blue Solution"] },
+  {
+    materials: ["Water", "Salt", "Blue Dye"],
+    targets: ["Blue Solution"],
+    steps: [
+      { text: "1. Water + Salt", makes: ["Salt Water", "Blue Solution"] },
+      { text: "2. + Blue Dye", makes: ["Blue Solution"] }
+    ]
+  },
   { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"], targets: ["Blue Solution", "Foam"] },
   { materials: ["Red Dye", "Yellow Dye", "Water"], targets: ["Orange Juice Colour"] },
   { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"], targets: ["Green", "Purple"] },
@@ -81,7 +88,7 @@ function loadLevel(level) {
   zones = data.targets.map((target, i) => ({
     target: target,
     x: zoneGap * (i + 1),
-    y: 250, // box-oda adi
+    y: 250,
     filled: false
   }));
 
@@ -282,15 +289,43 @@ function drawZone(zone) {
   ctx.fillText((zone.filled ? "✔ " : "Target: ") + zone.target, zone.x, zone.y + 30);
 
   if (zone.filled) {
-    ctx.save();
     flaskPath(zone.x, zone.y);
     ctx.fillStyle = MATERIALS[zone.target];
     ctx.fill();
     ctx.strokeStyle = "#455a64";
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.restore();
   }
+}
+
+// left side step guide
+function drawGuide() {
+  const steps = LEVELS[currentLevel - 1].steps;
+  if (!steps) return;
+
+  const delivered = zones.every(z => z.filled);
+  const list = steps.map(step => ({
+    text: step.text,
+    done: delivered || flasks.some(f => step.makes.includes(f.name))
+  }));
+  list.push({ text: "3. Target box-la vidu", done: delivered });
+
+  ctx.fillStyle = "white";
+  ctx.fillRect(30, 140, 220, 110);
+  ctx.strokeStyle = "#455a64";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(30, 140, 220, 110);
+
+  ctx.textAlign = "left";
+  ctx.font = "bold 16px Arial";
+  ctx.fillStyle = "#333";
+  ctx.fillText("Steps", 45, 163);
+
+  ctx.font = "15px Arial";
+  list.forEach((step, i) => {
+    ctx.fillStyle = step.done ? "#007a33" : "#333";
+    ctx.fillText((step.done ? "✔ " : "• ") + step.text, 45, 188 + i * 24);
+  });
 }
 
 function update(dt) {
@@ -314,11 +349,13 @@ function draw() {
   ctx.font = "18px Arial";
   ctx.fillText("Level " + currentLevel + " / " + TOTAL_LEVELS, canvas.width / 2, 70);
 
+  drawGuide();
   zones.forEach(drawZone);
 
   if (message.time > 0) {
     ctx.fillStyle = message.color;
     ctx.font = "bold 22px Arial";
+    ctx.textAlign = "center";
     ctx.fillText(message.text, canvas.width / 2, 105);
   }
 
