@@ -104,6 +104,7 @@ let flasks = [];
 let zones = [];
 let obstacles = [];
 let hazards = [];
+let bubbles = [];
 let score = 0;
 let levelStartScore = 0; // score when the level started
 let lives = MAX_LIVES;
@@ -167,6 +168,7 @@ function loadLevel(level) {
 
   releaseDrag();
   message.time = 0;
+  bubbles = [];
 }
 
 function updateMouse(event) {
@@ -254,6 +256,40 @@ function findRecipe(a, b) {
   return recipe ? recipe[2] : null;
 }
 
+// bubble effect after a successful mix
+function addBubbles(x, y, color) {
+  for (let i = 0; i < 18; i++) {
+    bubbles.push({
+      x: x + (Math.random() - 0.5) * 50,
+      y: y - 40 - Math.random() * 30,
+      r: 3 + Math.random() * 5,
+      speed: 40 + Math.random() * 60,
+      life: 0.5 + Math.random() * 0.5,
+      color: color
+    });
+  }
+}
+
+function updateBubbles(dt) {
+  bubbles.forEach(b => {
+    b.y -= b.speed * dt;
+    b.life -= dt;
+  });
+  bubbles = bubbles.filter(b => b.life > 0);
+}
+
+function drawBubbles() {
+  bubbles.forEach(b => {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = b.color;
+    ctx.fill();
+    ctx.strokeStyle = "#455a64";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+}
+
 function mixFlasks(source, target) {
   const result = findRecipe(source.name, target.name);
 
@@ -266,6 +302,7 @@ function mixFlasks(source, target) {
 
   target.name = result;
   target.color = MATERIALS[result];
+  addBubbles(target.x, target.y, target.color);
   flasks = flasks.filter(f => f !== source);
   showMessage("You made " + result + "!", "#007a33");
   addScore(100);
@@ -639,6 +676,7 @@ function update(dt) {
   timeLeft = Math.max(0, timeLeft - dt);
 
   moveHazards(dt);
+  updateBubbles(dt);
   if (draggedFlask && hitsHazard(draggedFlask.x, draggedFlask.y)) {
     dragCrash("You touched a hazard!");
   }
@@ -678,6 +716,7 @@ function draw() {
 
   flasks.filter(f => f !== draggedFlask).forEach(drawFlask);
   if (draggedFlask) drawFlask(draggedFlask);
+  drawBubbles();
   drawHazards();
 
   drawStartScreen();
