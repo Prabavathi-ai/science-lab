@@ -79,7 +79,22 @@ const LEVELS = [
     ],
     hint: "Green: Blue+Yellow  |  Purple: Blue+Red"
   },
-  { materials: ["Water", "Soap", "Red Dye", "Glitter"], targets: ["Magic Foam"], timeLimit: 60 }
+  {
+    materials: ["Water", "Soap", "Red Dye", "Glitter"],
+    targets: ["Magic Foam"],
+    timeLimit: 60,
+    precision: 14,
+    steps: [
+      { text: "1. Water + Soap", makes: ["Foam", "Pink Foam", "Magic Foam"] },
+      { text: "2. + Red Dye", makes: ["Pink Foam", "Magic Foam"] },
+      { text: "3. + Glitter", makes: ["Magic Foam"] }
+    ],
+    obstacles: [
+      { x: 250, y: 200, w: 30, h: 70 },
+      { x: 520, y: 200, w: 30, h: 70 }
+    ],
+    hazards: [{ x: 700, y: 275, r: 14, speed: -210 }]
+  }
 ];
 
 const TOTAL_LEVELS = LEVELS.length;
@@ -519,13 +534,14 @@ function drawGuide() {
     text: step.text,
     done: delivered || flasks.some(f => step.makes.includes(f.name))
   }));
-  list.push({ text: "3. Drop in target box", done: delivered });
+  list.push({ text: (steps.length + 1) + ". Drop in target box", done: delivered });
 
   ctx.fillStyle = "white";
-  ctx.fillRect(30, 140, 220, 110);
+  const boxHeight = 38 + list.length * 24;
+  ctx.fillRect(30, 140, 210, boxHeight);
   ctx.strokeStyle = "#455a64";
   ctx.lineWidth = 2;
-  ctx.strokeRect(30, 140, 220, 110);
+  ctx.strokeRect(30, 140, 210, boxHeight);
 
   ctx.textAlign = "left";
   ctx.font = "bold 16px Arial";
