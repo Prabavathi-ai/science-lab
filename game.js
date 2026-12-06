@@ -69,7 +69,16 @@ const LEVELS = [
       { x: 700, y: 195, r: 15, speed: -150 }
     ]
   },
-  { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"], targets: ["Green", "Purple"], timeLimit: 60 },
+  {
+    materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"],
+    targets: ["Green", "Purple"],
+    timeLimit: 45,
+    hazards: [
+      { x: 100, y: 270, r: 15, speed: 260 },
+      { x: 700, y: 270, r: 15, speed: -230 }
+    ],
+    hint: "Green: Blue+Yellow  |  Purple: Blue+Red"
+  },
   { materials: ["Water", "Soap", "Red Dye", "Glitter"], targets: ["Magic Foam"], timeLimit: 60 }
 ];
 
