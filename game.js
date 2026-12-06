@@ -511,3 +511,11 @@ function gameLoop(timestamp) {
 
 loadLevel(currentLevel);
 requestAnimationFrame(gameLoop);
+
+// restart button
+let levelStartScore = 0; // level start aagumbodhu iruntha score
+
+document.getElementById("restartBtn").addEventListener("click", () => {
+  score = levelStartScore;
+  loadLevel(currentLevel);
+});
