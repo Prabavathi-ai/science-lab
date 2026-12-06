@@ -52,7 +52,7 @@ const LEVELS = [
     materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"],
     targets: ["Blue Solution", "Foam"],
     timeLimit: 75,
-    precision: 18, // dashed flask-ku evlo pakkathula vidanum
+    precision: 18, // max distance from the dashed flask
     hazards: [{ x: 100, y: 270, r: 16, speed: 170 }],
     hint: "Blue Solution: Water+Salt+Blue Dye  |  Foam: Water+Soap"
   },
@@ -90,7 +90,7 @@ let zones = [];
 let obstacles = [];
 let hazards = [];
 let score = 0;
-let levelStartScore = 0; // level start aagumbodhu iruntha score
+let levelStartScore = 0; // score when the level started
 let lives = MAX_LIVES;
 let timeLeft = 0;
 let lastTime = null;
@@ -144,7 +144,7 @@ function loadLevel(level) {
   }));
 
   obstacles = data.obstacles || [];
-  hazards = (data.hazards || []).map(h => ({ ...h })); // copy, so restart-la reset aagum
+  hazards = (data.hazards || []).map(h => ({ ...h })); // copy, so restart resets them
   timeLeft = data.timeLimit;
   lives = MAX_LIVES;
   gameState = "playing";
@@ -178,7 +178,7 @@ function hitsObstacle(x, y) {
   );
 }
 
-// circle hazard flask-a thoduthaa
+// does a hazard touch the flask
 function hitsHazard(x, y) {
   return hazards.some(h => {
     const nearX = Math.max(x - 30, Math.min(h.x, x + 30));
@@ -197,7 +197,7 @@ function dragCrash(text) {
 function moveHazards(dt) {
   hazards.forEach(h => {
     h.x += h.speed * dt;
-    // oram thotta thirumbum
+    // bounce at the edges
     if (h.x > canvas.width - h.r || h.x < h.r) {
       h.speed *= -1;
       h.x = Math.max(h.r, Math.min(canvas.width - h.r, h.x));
@@ -243,7 +243,7 @@ function mixFlasks(source, target) {
   const result = findRecipe(source.name, target.name);
 
   if (!result) {
-    penalty(source.name + " + " + target.name + " mix aagaadhu!");
+    penalty(source.name + " + " + target.name + " cannot be mixed!");
     source.shake = 0.4;
     target.shake = 0.4;
     return false;
@@ -259,7 +259,7 @@ function mixFlasks(source, target) {
 
 function deliverFlask(flask, zone) {
   if (flask.name !== zone.target) {
-    penalty("Inga " + zone.target + " venum!");
+    penalty("This box needs " + zone.target + "!");
     flask.shake = 0.4;
     return false;
   }
@@ -292,11 +292,11 @@ function moveDragged(targetX, targetY) {
     draggedFlask.y = startY + (targetY - startY) * i / steps;
 
     if (hitsObstacle(draggedFlask.x, draggedFlask.y)) {
-      dragCrash("Block-la idichiduchu!");
+      dragCrash("You hit a block!");
       return;
     }
     if (hitsHazard(draggedFlask.x, draggedFlask.y)) {
-      dragCrash("Hazard thottuduchu!");
+      dragCrash("You touched a hazard!");
       return;
     }
   }
@@ -309,10 +309,10 @@ function checkGameEnd() {
     addScore(Math.ceil(timeLeft) * 5); // time bonus
   } else if (lives <= 0) {
     gameState = "lost";
-    loseReason = "Lives mudinjiduchu!";
+    loseReason = "No lives left!";
   } else if (timeLeft <= 0) {
     gameState = "lost";
-    loseReason = "Time mudinjiduchu!";
+    loseReason = "Time is up!";
   }
 
   if (gameState !== "playing") {
@@ -360,7 +360,7 @@ window.addEventListener("mouseup", () => {
     const offTarget = zone && limit &&
       Math.hypot(draggedFlask.x - zone.x, draggedFlask.y - zone.y) > limit;
 
-    if (offTarget) penalty("Correct-a dashed flask mela vai!");
+    if (offTarget) penalty("Place it exactly on the dashed flask!");
     else if (zone) done = deliverFlask(draggedFlask, zone);
     else if (target) done = mixFlasks(draggedFlask, target);
 
@@ -376,10 +376,10 @@ canvas.addEventListener("click", () => {
   } else if (gameState === "won") {
     if (currentLevel < TOTAL_LEVELS) {
       currentLevel++;
-      levelStartScore = score; // score continue aagum
+      levelStartScore = score; // keep the score
       loadLevel(currentLevel);
     } else {
-      // 5 levels-um mudinjaa, first-la irundhu
+      // all levels done, start over
       currentLevel = 1;
       score = 0;
       levelStartScore = 0;
@@ -489,7 +489,7 @@ function drawZone(zone) {
   ctx.textAlign = "center";
   ctx.fillText((zone.filled ? "✔ " : "Target: ") + zone.target, zone.x, zone.y + 30);
 
-  // precision level-la exact edam kaatum
+  // show the exact spot on precision levels
   if (!zone.filled && LEVELS[currentLevel - 1].precision) {
     ctx.save();
     ctx.setLineDash([4, 4]);
@@ -519,7 +519,7 @@ function drawGuide() {
     text: step.text,
     done: delivered || flasks.some(f => step.makes.includes(f.name))
   }));
-  list.push({ text: "3. Target box-la vidu", done: delivered });
+  list.push({ text: "3. Drop in target box", done: delivered });
 
   ctx.fillStyle = "white";
   ctx.fillRect(30, 140, 220, 110);
@@ -577,10 +577,10 @@ function drawStartScreen() {
   ctx.fillStyle = "white";
   ctx.font = "20px Arial";
   const lines = [
-    "Flask-a drag panni innoru flask mela vidu",
-    "Target material-a dashed box-la vai",
-    "Block-la idikkaadha",
-    "3 lives mattum, time mudiyardhukulla mudi"
+    "Drag a flask onto another flask to mix",
+    "Drop the target material in the dashed box",
+    "Avoid blocks and moving hazards",
+    "You have 3 lives. Finish before time runs out"
   ];
   lines.forEach((line, i) => {
     ctx.fillText(line, canvas.width / 2, 190 + i * 36);
@@ -608,7 +608,7 @@ function drawEndScreen() {
   ctx.fillText(won ? "Level " + currentLevel + " complete" : loseReason, canvas.width / 2, 260);
   ctx.fillText("Score: " + score, canvas.width / 2, 295);
 
-  let hint = "Restart button click pannu";
+  let hint = "Click the Restart button";
   if (won) {
     hint = currentLevel < TOTAL_LEVELS
       ? "Click for next level"
@@ -624,7 +624,7 @@ function update(dt) {
 
   moveHazards(dt);
   if (draggedFlask && hitsHazard(draggedFlask.x, draggedFlask.y)) {
-    dragCrash("Hazard thottuduchu!");
+    dragCrash("You touched a hazard!");
   }
 
   touchingFlask = draggedFlask ? findTouching(draggedFlask) : null;
@@ -680,5 +680,5 @@ function gameLoop(timestamp) {
 }
 
 loadLevel(currentLevel);
-gameState = "start"; // game open aagumbodhu start screen
+gameState = "start"; // show the start screen first
 requestAnimationFrame(gameLoop);
