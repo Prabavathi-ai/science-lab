@@ -48,7 +48,13 @@ const LEVELS = [
       { x: 485, y: 260, w: 30, h: 85 }
     ]
   },
-  { materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"], targets: ["Blue Solution", "Foam"], timeLimit: 75 },
+  {
+    materials: ["Water", "Salt", "Blue Dye", "Water", "Soap"],
+    targets: ["Blue Solution", "Foam"],
+    timeLimit: 75,
+    precision: 18, // dashed flask-ku evlo pakkathula vidanum
+    hint: "Blue Solution: Water+Salt+Blue Dye  |  Foam: Water+Soap"
+  },
   { materials: ["Red Dye", "Yellow Dye", "Water"], targets: ["Orange Juice Colour"], timeLimit: 60 },
   { materials: ["Blue Dye", "Yellow Dye", "Blue Dye", "Red Dye"], targets: ["Green", "Purple"], timeLimit: 60 },
   { materials: ["Water", "Soap", "Red Dye", "Glitter"], targets: ["Magic Foam"], timeLimit: 60 }
@@ -281,7 +287,12 @@ window.addEventListener("mouseup", () => {
     const target = findTouching(draggedFlask);
     let done = false;
 
-    if (zone) done = deliverFlask(draggedFlask, zone);
+    const limit = LEVELS[currentLevel - 1].precision;
+    const offTarget = zone && limit &&
+      Math.hypot(draggedFlask.x - zone.x, draggedFlask.y - zone.y) > limit;
+
+    if (offTarget) penalty("Correct-a dashed flask mela vai!");
+    else if (zone) done = deliverFlask(draggedFlask, zone);
     else if (target) done = mixFlasks(draggedFlask, target);
 
     if (!done) sendHome(draggedFlask);
@@ -408,6 +419,17 @@ function drawZone(zone) {
   ctx.font = "bold 15px Arial";
   ctx.textAlign = "center";
   ctx.fillText((zone.filled ? "✔ " : "Target: ") + zone.target, zone.x, zone.y + 30);
+
+  // precision level-la exact edam kaatum
+  if (!zone.filled && LEVELS[currentLevel - 1].precision) {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    flaskPath(zone.x, zone.y);
+    ctx.strokeStyle = "#ff6f00";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (zone.filled) {
     flaskPath(zone.x, zone.y);
@@ -547,6 +569,14 @@ function draw() {
   drawGuide();
   zones.forEach(drawZone);
   drawObstacles();
+
+  const hintText = LEVELS[currentLevel - 1].hint;
+  if (hintText) {
+    ctx.fillStyle = "#333";
+    ctx.font = "bold 15px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(hintText, canvas.width / 2, 137);
+  }
 
   if (message.time > 0) {
     ctx.fillStyle = message.color;
